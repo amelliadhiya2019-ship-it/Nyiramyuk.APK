@@ -1,0 +1,379 @@
+{% extends "base.html" %}
+{% block title %}{{ plant.name }} — NyiramYuk{% endblock %}
+
+{% block content %}
+<div style="margin-bottom:14px;">
+  <a href="{{ url_for('plants_list') }}" style="display:inline-flex;align-items:center;gap:4px;font-size:13px;font-weight:600;color:var(--on-surface-muted);">
+    <span class="material-symbols-outlined" style="font-size:18px;">arrow_back</span>
+    <span>Kembali ke Katalog</span>
+  </a>
+</div>
+
+<!-- Plant Profile Header Card -->
+<div class="card" style="margin-bottom:18px;">
+  <div style="display:flex;flex-wrap:wrap;gap:18px;align-items:flex-start;">
+    <div style="width:110px;height:110px;border-radius:var(--radius-md);overflow:hidden;background:var(--primary-tint);border:1px solid var(--border);display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+      {% if plant.cover_image %}
+        <img src="{{ url_for('static', filename=plant.cover_image) }}" alt="{{ plant.name }}" style="width:100%;height:100%;object-fit:cover;">
+      {% else %}
+        <span class="material-symbols-outlined" style="font-size:44px;color:var(--primary);opacity:0.6;">potted_plant</span>
+      {% endif %}
+    </div>
+
+    <div style="flex:1;min-width:220px;">
+      <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;">
+        <div>
+          <span class="badge badge-category" style="margin-bottom:6px;">{{ plant.category }}</span>
+          <h1 class="page-title">{{ plant.name }}</h1>
+          {% if plant.species %}
+          <p class="page-subtitle" style="font-style:italic;">{{ plant.species }}</p>
+          {% endif %}
+        </div>
+
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button type="button" class="btn btn-primary btn-sm" onclick="openModal('modal-add-growth')">
+            <span class="material-symbols-outlined" style="font-size:16px;">add_a_photo</span>
+            <span>Catat Progres</span>
+          </button>
+          <button type="button" class="btn btn-secondary btn-sm" onclick="openModal('modal-edit-plant')">
+            <span class="material-symbols-outlined" style="font-size:16px;">edit</span>
+            <span>Edit</span>
+          </button>
+          <form action="{{ url_for('plant_delete', plant_id=plant.id) }}" method="POST" onsubmit="return confirm('Hapus tanaman {{ plant.name }} beserta seluruh histori perawatan dan log pertumbuhannya?');">
+            <button type="submit" class="btn btn-danger btn-sm">
+              <span class="material-symbols-outlined" style="font-size:16px;">delete</span>
+              <span>Hapus</span>
+            </button>
+          </form>
+        </div>
+      </div>
+
+      <div class="param-chips" style="margin-top:12px;">
+        <span class="param-chip">
+          <span class="material-symbols-outlined" style="font-size:15px;color:var(--primary);">wb_sunny</span>
+          <span>{{ plant.light_need }}</span>
+        </span>
+        <span class="param-chip">
+          <span class="material-symbols-outlined" style="font-size:15px;color:var(--primary);">humidity_percentage</span>
+          <span>{{ plant.humidity_need }}</span>
+        </span>
+        {% if plant.soil_condition %}
+        <span class="param-chip">
+          <span class="material-symbols-outlined" style="font-size:15px;color:var(--primary);">compost</span>
+          <span>Media: {{ plant.soil_condition }}</span>
+        </span>
+        {% endif %}
+      </div>
+
+      {% if plant.notes %}
+      <p style="margin:10px 0 0;font-size:13px;color:var(--on-surface-muted);">{{ plant.notes }}</p>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<!-- Animated Tabs -->
+<div class="tabs-bar" role="tablist">
+  <button type="button" class="tab-btn is-active" data-tab-group="plant" data-tab="schedules" onclick="switchTab('plant', 'schedules')">Jadwal Perawatan</button>
+  <button type="button" class="tab-btn" data-tab-group="plant" data-tab="growth" onclick="switchTab('plant', 'growth')">Log Pertumbuhan ({{ growth_logs|length }})</button>
+  <button type="button" class="tab-btn" data-tab-group="plant" data-tab="params" onclick="switchTab('plant', 'params')">Parameter pH &amp; PPM ({{ param_logs|length }})</button>
+  <button type="button" class="tab-btn" data-tab-group="plant" data-tab="history" onclick="switchTab('plant', 'history')">Histori Perawatan ({{ care_history|length }})</button>
+</div>
+
+<!-- Tab 1: Schedules -->
+<div class="tab-panel" data-panel-group="plant" data-panel="schedules">
+  <div class="schedule-list">
+    {% for item in schedules %}
+      {% set status_cls = 'is-overdue' if item.status == 'Overdue' else ('is-today' if item.status == 'Due Today' else ('is-upcoming' if item.status == 'Upcoming' else '')) %}
+      {% set badge_cls = 'badge-overdue' if item.status == 'Overdue' else ('badge-today' if item.status == 'Due Today' else ('badge-upcoming' if item.status == 'Upcoming' else 'badge-unscheduled')) %}
+      <div class="schedule-item {{ status_cls }}">
+        <div class="schedule-left">
+          <div class="schedule-icon">
+            <span class="material-symbols-outlined">{{ item.care_icon }}</span>
+          </div>
+          <div class="schedule-meta">
+            <div class="schedule-title">{{ item.care_type }}</div>
+            <div class="schedule-sub">
+              <span class="badge {{ badge_cls }}">{{ item.due_label }}</span>
+              {% if item.interval_days %}
+                <span class="tabular">Siklus: {{ item.interval_days }} hari</span>
+              {% endif %}
+              {% if item.last_care_date %}
+                <span class="tabular">Terakhir: {{ item.last_care_date }}</span>
+              {% endif %}
+              {% if item.next_care_date %}
+                <span class="tabular">Berikutnya: {{ item.next_care_date }}</span>
+              {% endif %}
+            </div>
+          </div>
+        </div>
+        <button type="button" class="btn btn-sm {{ 'btn-primary' if item.status in ('Overdue', 'Due Today') else 'btn-soft' }}" onclick="completeCareTask(this, {{ plant.id }}, '{{ item.care_type }}')">
+          <span class="material-symbols-outlined" style="font-size:16px;">check</span>
+          <span>Tandai Selesai</span>
+        </button>
+      </div>
+    {% endfor %}
+  </div>
+</div>
+
+<!-- Tab 2: Growth Journal -->
+<div class="tab-panel" data-panel-group="plant" data-panel="growth" hidden>
+  {% if not growth_logs %}
+    <div class="empty-state">
+      <p style="margin:0 0 12px;">Belum ada catatan pertumbuhan untuk tanaman ini.</p>
+      <button type="button" class="btn btn-primary btn-sm" onclick="openModal('modal-add-growth')">Catat Progres Pertama</button>
+    </div>
+  {% else %}
+    <div class="timeline">
+      {% for g in growth_logs %}
+      <div class="timeline-card {{ 'has-photo' if g.photo_path else '' }}">
+        {% if g.photo_path %}
+        <img src="{{ url_for('static', filename=g.photo_path) }}" alt="Progres {{ plant.name }}" class="timeline-photo" loading="lazy">
+        {% endif %}
+        <div style="display:flex;flex-direction:column;justify-content:space-between;gap:8px;">
+          <div>
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+              <span class="tabular" style="font-weight:700;color:var(--primary-dark);">{{ g.log_date }}</span>
+              <form action="{{ url_for('growth_delete', log_id=g.id) }}" method="POST" onsubmit="return confirm('Hapus log pertumbuhan ini?');">
+                <button type="submit" class="btn btn-icon btn-danger" title="Hapus log">
+                  <span class="material-symbols-outlined" style="font-size:16px;">delete</span>
+                </button>
+              </form>
+            </div>
+            {% if g.milestone_note %}
+            <p style="margin:6px 0 0;font-size:13.5px;">{{ g.milestone_note }}</p>
+            {% endif %}
+          </div>
+
+          <div class="param-chips">
+            {% if g.height_cm is not none %}
+            <span class="param-chip tabular">Tinggi: {{ g.height_cm }} cm</span>
+            {% endif %}
+            {% if g.ph_level is not none %}
+            <span class="param-chip tabular">pH: {{ g.ph_level }}</span>
+            {% endif %}
+            {% if g.ppm_level is not none %}
+            <span class="param-chip tabular">PPM: {{ g.ppm_level }}</span>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  {% endif %}
+</div>
+
+<!-- Tab 3: Hydroponic / Hobbyist Parameters -->
+<div class="tab-panel" data-panel-group="plant" data-panel="params" hidden>
+  {% if not param_logs %}
+    <div class="empty-state">
+      <p style="margin:0 0 12px;">Belum ada data parameter (tinggi, pH air, atau nutrisi PPM).</p>
+      <button type="button" class="btn btn-primary btn-sm" onclick="openModal('modal-add-growth')">Tambah Data Parameter</button>
+    </div>
+  {% else %}
+    <div class="card" style="padding:0;overflow:hidden;">
+      <div class="table-wrap" style="border:none;">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Tanggal</th>
+              <th>Tinggi (cm)</th>
+              <th>pH Air</th>
+              <th>Nutrisi (PPM)</th>
+              <th>Catatan</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for p in param_logs %}
+            <tr>
+              <td class="tabular">{{ p.log_date }}</td>
+              <td class="tabular">{{ p.height_cm if p.height_cm is not none else '—' }}</td>
+              <td class="tabular">{{ p.ph_level if p.ph_level is not none else '—' }}</td>
+              <td class="tabular">{{ p.ppm_level if p.ppm_level is not none else '—' }}</td>
+              <td style="color:var(--on-surface-muted);">{{ p.milestone_note or '—' }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  {% endif %}
+</div>
+
+<!-- Tab 4: Care History -->
+<div class="tab-panel" data-panel-group="plant" data-panel="history" hidden>
+  {% if not care_history %}
+    <div class="empty-state">
+      <p style="margin:0;">Belum ada histori perawatan tercatat untuk tanaman ini.</p>
+    </div>
+  {% else %}
+    <div class="card" style="padding:0;overflow:hidden;">
+      <div class="table-wrap" style="border:none;">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Tanggal</th>
+              <th>Jenis Perawatan</th>
+              <th>Catatan</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for h in care_history %}
+            <tr>
+              <td class="tabular">{{ h.care_date }}</td>
+              <td><span class="badge badge-category">{{ h.care_type }}</span></td>
+              <td style="color:var(--on-surface-muted);">{{ h.notes or '—' }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  {% endif %}
+</div>
+
+<!-- Modal: Edit Tanaman -->
+<div id="modal-edit-plant" class="modal-backdrop" hidden>
+  <div class="modal-sheet" role="dialog" aria-modal="true" aria-labelledby="modal-edit-title">
+    <div class="modal-header">
+      <h2 id="modal-edit-title" class="modal-title">Edit Profil Tanaman</h2>
+      <button type="button" class="btn btn-icon btn-secondary" onclick="closeModal('modal-edit-plant')" aria-label="Tutup">
+        <span class="material-symbols-outlined">close</span>
+      </button>
+    </div>
+    <form action="{{ url_for('plant_edit', plant_id=plant.id) }}" method="POST" enctype="multipart/form-data" class="form-grid">
+      <div class="form-grid form-grid-2">
+        <div class="field">
+          <label for="edit-name">Nama Tanaman *</label>
+          <input id="edit-name" name="name" type="text" class="input" value="{{ plant.name }}" required>
+        </div>
+        <div class="field">
+          <label for="edit-species">Spesies / Varietas</label>
+          <input id="edit-species" name="species" type="text" class="input" value="{{ plant.species or '' }}">
+        </div>
+      </div>
+
+      <div class="form-grid form-grid-2">
+        <div class="field">
+          <label for="edit-category">Kategori</label>
+          <select id="edit-category" name="category" class="input">
+            {% for cat in plant_categories %}
+            <option value="{{ cat }}" {{ 'selected' if plant.category == cat else '' }}>{{ cat }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="field">
+          <label for="edit-soil">Kondisi Tanah / Media</label>
+          <input id="edit-soil" name="soil_condition" type="text" class="input" value="{{ plant.soil_condition or '' }}">
+        </div>
+      </div>
+
+      <div class="form-grid form-grid-2">
+        <div class="field">
+          <label for="edit-light">Kebutuhan Cahaya</label>
+          <select id="edit-light" name="light_need" class="input">
+            {% for opt in light_options %}
+            <option value="{{ opt }}" {{ 'selected' if plant.light_need == opt else '' }}>{{ opt }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="field">
+          <label for="edit-humidity">Kelembapan</label>
+          <select id="edit-humidity" name="humidity_need" class="input">
+            {% for opt in humidity_options %}
+            <option value="{{ opt }}" {{ 'selected' if plant.humidity_need == opt else '' }}>{{ opt }}</option>
+            {% endfor %}
+          </select>
+        </div>
+      </div>
+
+      <div class="form-grid form-grid-2">
+        <div class="field">
+          <label for="edit-water">Penyiraman (hari)</label>
+          <input id="edit-water" name="water_interval_days" type="number" min="1" class="input" value="{{ plant.water_interval_days or '' }}">
+        </div>
+        <div class="field">
+          <label for="edit-fert">Pemupukan (hari)</label>
+          <input id="edit-fert" name="fertilize_interval_days" type="number" min="1" class="input" value="{{ plant.fertilize_interval_days or '' }}">
+        </div>
+        <div class="field">
+          <label for="edit-repot">Repotting (hari)</label>
+          <input id="edit-repot" name="repot_interval_days" type="number" min="1" class="input" value="{{ plant.repot_interval_days or '' }}">
+        </div>
+        <div class="field">
+          <label for="edit-prune">Pemangkasan (hari)</label>
+          <input id="edit-prune" name="prune_interval_days" type="number" min="1" class="input" value="{{ plant.prune_interval_days or '' }}">
+        </div>
+      </div>
+
+      <div class="field">
+        <label for="edit-cover">Ganti Foto Sampul (Opsional)</label>
+        <input id="edit-cover" name="cover_image" type="file" accept="image/*" class="input">
+      </div>
+
+      <div class="field">
+        <label for="edit-notes">Catatan Khusus</label>
+        <textarea id="edit-notes" name="notes" class="input">{{ plant.notes or '' }}</textarea>
+      </div>
+
+      <div style="display:flex;justify-content:flex-end;gap:10px;">
+        <button type="button" class="btn btn-secondary" onclick="closeModal('modal-edit-plant')">Batal</button>
+        <button type="submit" class="btn btn-primary">Simpan Perubahan</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Modal: Catat Progres Pertumbuhan -->
+<div id="modal-add-growth" class="modal-backdrop" hidden>
+  <div class="modal-sheet" role="dialog" aria-modal="true" aria-labelledby="modal-growth-title">
+    <div class="modal-header">
+      <h2 id="modal-growth-title" class="modal-title">Catat Progres — {{ plant.name }}</h2>
+      <button type="button" class="btn btn-icon btn-secondary" onclick="closeModal('modal-add-growth')" aria-label="Tutup">
+        <span class="material-symbols-outlined">close</span>
+      </button>
+    </div>
+    <form action="{{ url_for('growth_create') }}" method="POST" enctype="multipart/form-data" class="form-grid">
+      <input type="hidden" name="plant_id" value="{{ plant.id }}">
+
+      <div class="form-grid form-grid-2">
+        <div class="field">
+          <label for="g-date">Tanggal Pencatatan</label>
+          <input id="g-date" name="log_date" type="date" class="input" value="{{ today_iso }}" required>
+        </div>
+        <div class="field">
+          <label for="g-height">Tinggi Tanaman (cm)</label>
+          <input id="g-height" name="height_cm" type="number" step="0.1" min="0" class="input" placeholder="cth. 24.5">
+        </div>
+      </div>
+
+      <div class="form-grid form-grid-2">
+        <div class="field">
+          <label for="g-ph">pH Air (Opsional)</label>
+          <input id="g-ph" name="ph_level" type="number" step="0.1" min="0" max="14" class="input" placeholder="cth. 6.2">
+        </div>
+        <div class="field">
+          <label for="g-ppm">Nutrisi / PPM (Opsional)</label>
+          <input id="g-ppm" name="ppm_level" type="number" min="0" class="input" placeholder="cth. 850">
+        </div>
+      </div>
+
+      <div class="field">
+        <label for="g-photo">Foto Progres (Maks {{ max_upload_mb }} MB)</label>
+        <input id="g-photo" name="photo" type="file" accept="image/*" class="input" onchange="previewImage(this, 'g-photo-preview')">
+        <img id="g-photo-preview" hidden alt="Preview" style="height:120px;width:120px;object-fit:cover;border-radius:10px;margin-top:6px;border:1px solid var(--border);">
+      </div>
+
+      <div class="field">
+        <label for="g-note">Catatan Milestone (Daun/Bunga/Buah Baru)</label>
+        <textarea id="g-note" name="milestone_note" class="input" placeholder="cth. Muncul 2 daun baru, akar terlihat sehat..."></textarea>
+      </div>
+
+      <div style="display:flex;justify-content:flex-end;gap:10px;">
+        <button type="button" class="btn btn-secondary" onclick="closeModal('modal-add-growth')">Batal</button>
+        <button type="submit" class="btn btn-primary">Simpan Log</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

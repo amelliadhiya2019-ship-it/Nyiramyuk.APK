@@ -1,0 +1,171 @@
+{% extends "base.html" %}
+{% block title %}Jadwal Perawatan — NyiramYuk{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Jadwal Perawatan</h1>
+    <p class="page-subtitle">Diurutkan otomatis dari yang paling mendesak (Telat &rarr; Hari ini &rarr; Akan datang).</p>
+  </div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;">
+    <a href="{{ url_for('journal') }}" class="btn btn-secondary">
+      <span class="material-symbols-outlined" style="font-size:18px;">timeline</span>
+      <span>Jurnal</span>
+    </a>
+    <button type="button" class="btn btn-primary" onclick="openModal('modal-add-plant')">
+      <span class="material-symbols-outlined" style="font-size:18px;">add</span>
+      <span>Tambah Tanaman</span>
+    </button>
+  </div>
+</div>
+
+<!-- Summary Stats -->
+<section class="stats-grid" aria-label="Ringkasan jadwal">
+  <div class="stat-card">
+    <div class="stat-label">
+      <span>Telat (Overdue)</span>
+      <span class="material-symbols-outlined" style="color:var(--overdue-fg);font-size:18px;">warning</span>
+    </div>
+    <div id="stat-overdue" class="stat-value tabular" style="color:var(--overdue-fg);">{{ counts['Overdue'] }}</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-label">
+      <span>Hari Ini (Due Today)</span>
+      <span class="material-symbols-outlined" style="color:var(--today-fg);font-size:18px;">today</span>
+    </div>
+    <div id="stat-today" class="stat-value tabular" style="color:var(--today-fg);">{{ counts['Due Today'] }}</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-label">
+      <span>Akan Datang</span>
+      <span class="material-symbols-outlined" style="color:var(--primary);font-size:18px;">event_upcoming</span>
+    </div>
+    <div id="stat-upcoming" class="stat-value tabular" style="color:var(--primary-dark);">{{ counts['Upcoming'] }}</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-label">
+      <span>Total Tanaman</span>
+      <span class="material-symbols-outlined" style="color:var(--primary);font-size:18px;">potted_plant</span>
+    </div>
+    <div class="stat-value tabular">{{ plants|length }}</div>
+  </div>
+</section>
+
+<!-- Filter Pills -->
+<div class="filter-pills" role="navigation" aria-label="Filter status jadwal">
+  {% set statuses = [
+    ('all', 'Semua'),
+    ('actionable', 'Perlu Aksi'),
+    ('Overdue', 'Telat'),
+    ('Due Today', 'Hari Ini'),
+    ('Upcoming', 'Akan Datang'),
+    ('Unscheduled', 'Belum Dijadwalkan')
+  ] %}
+  {% for val, label in statuses %}
+  <a href="{{ url_for('dashboard', status=val, care_type=care_filter) }}" class="pill {{ 'is-active' if status_filter == val else '' }}">
+    {{ label }}
+  </a>
+  {% endfor %}
+</div>
+
+<div class="filter-pills" role="navigation" aria-label="Filter jenis perawatan" style="margin-top:-6px;">
+  <a href="{{ url_for('dashboard', status=status_filter, care_type='all') }}" class="pill {{ 'is-active' if care_filter == 'all' else '' }}">Semua Jenis</a>
+  {% for ct_name, _, _, _ in care_types %}
+  <a href="{{ url_for('dashboard', status=status_filter, care_type=ct_name) }}" class="pill {{ 'is-active' if care_filter == ct_name else '' }}">{{ ct_name }}</a>
+  {% endfor %}
+</div>
+
+<!-- Schedule List -->
+{% if not plants %}
+  <div class="empty-state">
+    <span class="material-symbols-outlined" style="font-size:44px;color:var(--primary);margin-bottom:8px;">potted_plant</span>
+    <h2 style="font-family:var(--font-display);font-size:18px;margin:0 0 6px;color:var(--on-surface);">Kebunmu Masih Kosong</h2>
+    <p style="margin:0 0 16px;">Tambahkan tanaman pertamamu untuk mulai melacak jadwal siram, pupuk, dan pertumbuhannya.</p>
+    <button type="button" class="btn btn-primary" onclick="openModal('modal-add-plant')">
+      <span class="material-symbols-outlined" style="font-size:18px;">add</span>
+      <span>Tambah Tanaman Pertama</span>
+    </button>
+  </div>
+{% elif not schedules %}
+  <div class="empty-state">
+    <span class="material-symbols-outlined" style="font-size:40px;color:var(--primary);margin-bottom:8px;">task_alt</span>
+    <p style="margin:0;">Tidak ada jadwal perawatan untuk filter ini.</p>
+  </div>
+{% else %}
+  <div class="schedule-list">
+    {% for item in schedules %}
+      {% set status_cls = 'is-overdue' if item.status == 'Overdue' else ('is-today' if item.status == 'Due Today' else ('is-upcoming' if item.status == 'Upcoming' else '')) %}
+      {% set badge_cls = 'badge-overdue' if item.status == 'Overdue' else ('badge-today' if item.status == 'Due Today' else ('badge-upcoming' if item.status == 'Upcoming' else 'badge-unscheduled')) %}
+      <div class="schedule-item {{ status_cls }}">
+        <div class="schedule-left">
+          <div class="schedule-icon">
+            <span class="material-symbols-outlined">{{ item.care_icon }}</span>
+          </div>
+          <div class="schedule-meta">
+            <div class="schedule-title">
+              <a href="{{ url_for('plant_detail', plant_id=item.plant_id) }}" style="text-decoration:none;">
+                {{ item.plant_name }}
+              </a>
+              <span style="font-weight:400;color:var(--on-surface-muted);"> &middot; {{ item.care_type }}</span>
+            </div>
+            <div class="schedule-sub">
+              <span class="badge {{ badge_cls }}">{{ item.due_label }}</span>
+              {% if item.next_care_date %}
+                <span class="tabular">Target: {{ item.next_care_date }}</span>
+              {% endif %}
+              {% if item.interval_days %}
+                <span class="tabular">(Setiap {{ item.interval_days }} hari)</span>
+              {% endif %}
+            </div>
+          </div>
+        </div>
+
+        <div style="display:flex;align-items:center;gap:8px;flex-shrink:0;">
+          <button
+            type="button"
+            class="btn btn-sm {{ 'btn-primary' if item.status in ('Overdue', 'Due Today') else 'btn-soft' }}"
+            onclick="completeCareTask(this, {{ item.plant_id }}, '{{ item.care_type }}')"
+          >
+            <span class="material-symbols-outlined" style="font-size:16px;">check</span>
+            <span>Tandai Selesai</span>
+          </button>
+        </div>
+      </div>
+    {% endfor %}
+  </div>
+{% endif %}
+
+<!-- Recent Care History -->
+{% if recent_care %}
+<section style="margin-top:28px;">
+  <h2 class="section-title">
+    <span class="material-symbols-outlined" style="color:var(--primary);">history</span>
+    <span>Aktivitas Perawatan Terbaru</span>
+  </h2>
+  <div class="card" style="padding:0;overflow:hidden;">
+    <div class="table-wrap" style="border:none;">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Tanggal</th>
+            <th>Tanaman</th>
+            <th>Perawatan</th>
+            <th>Catatan</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for log in recent_care %}
+          <tr>
+            <td class="tabular">{{ log.care_date }}</td>
+            <td><a href="{{ url_for('plant_detail', plant_id=log.plant_id) }}" style="font-weight:600;color:var(--primary-dark);">{{ log.plant_name }}</a></td>
+            <td><span class="badge badge-category">{{ log.care_type }}</span></td>
+            <td style="color:var(--on-surface-muted);">{{ log.notes or '—' }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+{% endif %}
+{% endblock %}

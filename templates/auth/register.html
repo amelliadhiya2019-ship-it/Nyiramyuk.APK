@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block title %}Daftar Akun — NyiramYuk{% endblock %}
+
+{% block auth_content %}
+<div class="auth-page">
+  <div class="auth-card">
+    <div style="display:flex;align-items:center;gap:10px;margin-bottom:18px;">
+      <span class="brand-icon" style="width:40px;height:40px;">
+        <span class="material-symbols-outlined">potted_plant</span>
+      </span>
+      <div>
+        <div style="font-family:var(--font-display);font-weight:700;font-size:20px;color:var(--primary-dark);">NyiramYuk</div>
+        <div style="font-size:12px;color:var(--on-surface-muted);">Plant Care &amp; Growth Tracker</div>
+      </div>
+    </div>
+
+    <h1 style="font-family:var(--font-display);font-size:20px;margin:0 0 6px;">Buat Akun Baru</h1>
+    <p style="color:var(--on-surface-muted);font-size:13px;margin:0 0 20px;">Semua data tanaman, jadwal, dan jurnalmu tersimpan privat.</p>
+
+    <form method="POST" class="form-grid">
+      <div class="field">
+        <label for="reg-name">Nama Lengkap</label>
+        <input id="reg-name" name="name" type="text" class="input" value="{{ name or '' }}" placeholder="cth. Budi Santoso" required autofocus>
+      </div>
+      <div class="field">
+        <label for="reg-email">Email</label>
+        <input id="reg-email" name="email" type="email" class="input" value="{{ email or '' }}" placeholder="nama@email.com" required>
+      </div>
+      <div class="field">
+        <label for="reg-password">Password</label>
+        <input id="reg-password" name="password" type="password" class="input" placeholder="Minimal 6 karakter" minlength="6" required>
+      </div>
+      <div class="field">
+        <label for="reg-confirm">Konfirmasi Password</label>
+        <input id="reg-confirm" name="confirm_password" type="password" class="input" placeholder="Ulangi password" minlength="6" required>
+      </div>
+      <button type="submit" class="btn btn-primary" style="width:100%;margin-top:6px;">
+        <span class="material-symbols-outlined" style="font-size:18px;">person_add</span>
+        <span>Daftar &amp; Mulai</span>
+      </button>
+    </form>
+
+    <p style="text-align:center;margin:18px 0 0;font-size:13px;color:var(--on-surface-muted);">
+      Sudah punya akun?
+      <a href="{{ url_for('login') }}" style="color:var(--primary);font-weight:600;">Masuk di sini</a>
+    </p>
+  </div>
+</div>
+{% endblock %}

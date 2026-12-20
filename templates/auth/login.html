@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}Masuk — NyiramYuk{% endblock %}
+
+{% block auth_content %}
+<div class="auth-page">
+  <div class="auth-card">
+    <div style="display:flex;align-items:center;gap:10px;margin-bottom:18px;">
+      <span class="brand-icon" style="width:40px;height:40px;">
+        <span class="material-symbols-outlined">potted_plant</span>
+      </span>
+      <div>
+        <div style="font-family:var(--font-display);font-weight:700;font-size:20px;color:var(--primary-dark);">NyiramYuk</div>
+        <div style="font-size:12px;color:var(--on-surface-muted);">Plant Care &amp; Growth Tracker</div>
+      </div>
+    </div>
+
+    <h1 style="font-family:var(--font-display);font-size:20px;margin:0 0 6px;">Masuk ke Kebunmu</h1>
+    <p style="color:var(--on-surface-muted);font-size:13px;margin:0 0 20px;">Pantau jadwal siram, pemupukan, dan progres pertumbuhan tanamanmu.</p>
+
+    <form method="POST" class="form-grid">
+      <div class="field">
+        <label for="login-email">Email</label>
+        <input id="login-email" name="email" type="email" class="input" value="{{ email or '' }}" placeholder="nama@email.com" required autofocus>
+      </div>
+      <div class="field">
+        <label for="login-password">Password</label>
+        <input id="login-password" name="password" type="password" class="input" placeholder="Masukkan password" required>
+      </div>
+      <button type="submit" class="btn btn-primary" style="width:100%;margin-top:6px;">
+        <span class="material-symbols-outlined" style="font-size:18px;">login</span>
+        <span>Masuk</span>
+      </button>
+    </form>
+
+    <p style="text-align:center;margin:18px 0 0;font-size:13px;color:var(--on-surface-muted);">
+      Belum punya akun?
+      <a href="{{ url_for('register') }}" style="color:var(--primary);font-weight:600;">Daftar sekarang</a>
+    </p>
+  </div>
+</div>
+{% endblock %}
