@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>NyiramYuk</title>
+  <link rel="stylesheet" href="app.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-badge">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 20h10"/><path d="M10 20c5.5-2.5.8-6.4 3-10"/><path d="M9.5 9.4c1.1.8 1.8 2.2 2.3 3.7-2 .4-3.5.4-4.8-.3-1.2-.6-2.3-1.9-3-4.2 2.8-.5 4.4 0 5.5.8z"/><path d="M14.1 6a7 7 0 0 0-1.1 4c1.9-.1 3.3-.6 4.3-1.4 1-1 1.6-2.3 1.7-4.6-2.7.1-4 1-4.9 2z"/></svg>
+      </span>
+      <span>NyiramYuk</span>
+    </div>
+    <span class="offline-pill">Offline Mode</span>
+  </header>
+
+  <main class="container">
+    <!-- VIEW: JADWAL -->
+    <section id="view-schedule" class="view-panel">
+      <h1 class="page-title">Jadwal Perawatan</h1>
+      <p class="page-sub">Prioritas otomatis: Telat &rarr; Hari ini &rarr; Akan datang.</p>
+
+      <div class="stats-grid">
+        <div class="stat-card"><div class="stat-label">Telat (Overdue)</div><div id="st-overdue" class="stat-val" style="color:var(--overdue-fg);">0</div></div>
+        <div class="stat-card"><div class="stat-label">Hari Ini</div><div id="st-today" class="stat-val" style="color:var(--today-fg);">0</div></div>
+        <div class="stat-card"><div class="stat-label">Akan Datang</div><div id="st-upcoming" class="stat-val" style="color:var(--primary-dark);">0</div></div>
+        <div class="stat-card"><div class="stat-label">Total Tanaman</div><div id="st-plants" class="stat-val">0</div></div>
+      </div>
+
+      <div id="schedule-filters" class="pills">
+        <button class="pill is-active" data-status="all">Semua</button>
+        <button class="pill" data-status="Overdue">Telat</button>
+        <button class="pill" data-status="Due Today">Hari Ini</button>
+        <button class="pill" data-status="Upcoming">Akan Datang</button>
+        <button class="pill" data-status="Unscheduled">Belum Dijadwalkan</button>
+      </div>
+
+      <div id="schedule-list" class="list"></div>
+    </section>
+
+    <!-- VIEW: TANAMAN -->
+    <section id="view-plants" class="view-panel" hidden>
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px;">
+        <div>
+          <h1 class="page-title">Katalog Tanaman</h1>
+          <p class="page-sub" style="margin:0;">Kelola profil &amp; kebutuhan tanamanmu.</p>
+        </div>
+        <button class="btn btn-primary btn-sm" onclick="openPlantModal()">+ Tambah</button>
+      </div>
+
+      <input id="plant-search" type="search" class="input" placeholder="Cari nama atau spesies..." style="margin-bottom:12px;" oninput="renderPlants()">
+      <div id="plants-grid" class="plants-grid"></div>
+    </section>
+
+    <!-- VIEW: DETAIL TANAMAN -->
+    <section id="view-detail" class="view-panel" hidden></section>
+
+    <!-- VIEW: JURNAL PERTUMBUHAN -->
+    <section id="view-journal" class="view-panel" hidden>
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px;">
+        <div>
+          <h1 class="page-title">Jurnal Pertumbuhan</h1>
+          <p class="page-sub" style="margin:0;">Foto progres, tinggi, pH air &amp; PPM.</p>
+        </div>
+        <button class="btn btn-primary btn-sm" onclick="openGrowthModal()">+ Catat</button>
+      </div>
+
+      <div style="display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap;">
+        <select id="journal-filter-plant" class="input" style="flex:1;" onchange="renderJournal()">
+          <option value="">Semua Tanaman</option>
+        </select>
+        <label style="display:inline-flex;align-items:center;gap:6px;font-size:12.5px;background:#fff;padding:0 10px;border:1px solid var(--border-strong);border-radius:10px;">
+          <input type="checkbox" id="journal-only-hydro" onchange="renderJournal()"> pH / PPM
+        </label>
+      </div>
+
+      <div id="journal-list" class="list"></div>
+    </section>
+  </main>
+
+  <nav class="bottom-nav">
+    <button class="nav-btn is-active" data-nav="schedule" onclick="switchView('schedule')">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+      <span>Jadwal</span>
+    </button>
+    <button class="nav-btn" data-nav="plants" onclick="switchView('plants')">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"/><path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"/></svg>
+      <span>Tanaman</span>
+    </button>
+    <button class="nav-btn" onclick="openPlantModal()">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#4E8D68" stroke-width="2.4"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>
+      <span>Tambah</span>
+    </button>
+    <button class="nav-btn" data-nav="journal" onclick="switchView('journal')">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+      <span>Jurnal</span>
+    </button>
+  </nav>
+
+  <!-- MODAL: TAMBAH / EDIT TANAMAN -->
+  <div id="modal-plant" class="modal-bg" hidden>
+    <div class="modal-sheet">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
+        <h2 id="modal-plant-title" style="margin:0;font-size:17px;">Tambah Tanaman</h2>
+        <button class="btn btn-secondary btn-sm" onclick="closeModal('modal-plant')">Tutup</button>
+      </div>
+      <form id="form-plant" class="form-grid" onsubmit="savePlant(event)">
+        <input type="hidden" id="p-id">
+        <div class="form-row-2">
+          <div class="field"><label>Nama Tanaman *</label><input id="p-name" class="input" required placeholder="cth. Monstera"></div>
+          <div class="field"><label>Spesies</label><input id="p-species" class="input" placeholder="cth. Deliciosa"></div>
+        </div>
+        <div class="form-row-2">
+          <div class="field"><label>Kategori</label>
+            <select id="p-category" class="input">
+              <option>Foliage</option><option>Flowering</option><option>Fruiting</option>
+              <option>Hydroponic</option><option>Succulent</option><option>Herbs</option>
+            </select>
+          </div>
+          <div class="field"><label>Media / Tanah</label><input id="p-soil" class="input" placeholder="cth. Sekam + Cocopeat"></div>
+        </div>
+        <div class="form-row-2">
+          <div class="field"><label>Cahaya</label>
+            <select id="p-light" class="input">
+              <option>Cahaya Tidak Langsung</option><option>Cahaya Penuh</option><option>Teduh Parsial</option><option>Grow Light</option>
+            </select>
+          </div>
+          <div class="field"><label>Kelembapan</label>
+            <select id="p-humidity" class="input">
+              <option>Sedang (40-70%)</option><option>Tinggi (&gt;70%)</option><option>Rendah (&lt;40%)</option>
+            </select>
+          </div>
+        </div>
+        <div style="font-size:12px;font-weight:700;color:var(--primary-dark);">Siklus Perawatan (Hari)</div>
+        <div class="form-row-2">
+          <div class="field"><label>Penyiraman</label><input id="p-water" type="number" min="1" class="input" placeholder="cth. 3"></div>
+          <div class="field"><label>Pemupukan</label><input id="p-fert" type="number" min="1" class="input" placeholder="cth. 14"></div>
+          <div class="field"><label>Repotting</label><input id="p-repot" type="number" min="1" class="input" placeholder="cth. 180"></div>
+          <div class="field"><label>Pemangkasan</label><input id="p-prune" type="number" min="1" class="input" placeholder="cth. 30"></div>
+        </div>
+        <div class="field"><label>Foto Tanaman</label><input id="p-photo" type="file" accept="image/*" class="input"></div>
+        <div class="field"><label>Catatan</label><textarea id="p-notes" class="input" rows="2" placeholder="Catatan khusus..."></textarea></div>
+        <button type="submit" class="btn btn-primary" style="width:100%;">Simpan Tanaman</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: CATAT PERTUMBUHAN -->
+  <div id="modal-growth" class="modal-bg" hidden>
+    <div class="modal-sheet">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
+        <h2 style="margin:0;font-size:17px;">Catat Progres Pertumbuhan</h2>
+        <button class="btn btn-secondary btn-sm" onclick="closeModal('modal-growth')">Tutup</button>
+      </div>
+      <form id="form-growth" class="form-grid" onsubmit="saveGrowth(event)">
+        <div class="form-row-2">
+          <div class="field"><label>Tanaman *</label><select id="g-plant" class="input" required></select></div>
+          <div class="field"><label>Tanggal</label><input id="g-date" type="date" class="input" required></div>
+        </div>
+        <div class="form-row-2">
+          <div class="field"><label>Tinggi (cm)</label><input id="g-height" type="number" step="0.1" class="input" placeholder="cth. 24.5"></div>
+          <div class="field"><label>pH Air</label><input id="g-ph" type="number" step="0.1" min="0" max="14" class="input" placeholder="cth. 6.2"></div>
+        </div>
+        <div class="field"><label>Nutrisi / PPM</label><input id="g-ppm" type="number" min="0" class="input" placeholder="cth. 850"></div>
+        <div class="field"><label>Foto Progres</label><input id="g-photo" type="file" accept="image/*" class="input"></div>
+        <div class="field"><label>Catatan Milestone</label><textarea id="g-note" class="input" rows="2" placeholder="Daun baru, bunga, buah..."></textarea></div>
+        <button type="submit" class="btn btn-primary" style="width:100%;">Simpan Progres</button>
+      </form>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
